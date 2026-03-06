@@ -13,7 +13,7 @@
         <div class="hint">
           <span class="muted">Level:</span> <b>{{ level.name }}</b>
           <span class="sep">|</span>
-          <span class="muted">Mode:</span> <b>{{ mode }}</b>
+          <span class="muted">Coins:</span> <b>{{ coins }}</b>
           <span class="sep">|</span>
           <span class="muted">Enemies:</span> <b>{{ enemies.length }}</b>
         </div>
@@ -38,6 +38,8 @@
           v-if="mode === 'build'"
           :tower-types="towerTypes"
           :selected-type="buildType"
+          :coins="coins"
+          :get-build-cost="getTowerBuildCost"
           @select-type="setBuildType"
       />
 
@@ -45,6 +47,9 @@
           v-if="selectedTower"
           :tower="selectedTower"
           :stats="selectedTowerStats"
+          :upgrade-cost="selectedTowerUpgradeCost"
+          :can-upgrade="canUpgradeSelectedTower"
+          :coins="coins"
           @upgrade="upgrade"
           @remove="remove"
       />
@@ -54,11 +59,12 @@
         <div class="row">id: <b>{{ selectedEnemy.id }}</b></div>
         <div class="row">pos: {{ Math.round(selectedEnemy.pos.x) }}, {{ Math.round(selectedEnemy.pos.y) }}</div>
         <div class="row">hp: <b>{{ selectedEnemy.hp }}</b></div>
+        <div class="row">reward: <b>{{ selectedEnemy.reward }}</b></div>
         <div class="row muted">Drag the red circle onto tower range</div>
       </div>
 
       <div v-if="!selectedTower && !selectedEnemy && mode !== 'build'" class="panel muted">
-        Add enemy, drag it near a tower and watch HP go down
+        Build towers for coins, kill enemies to earn more
       </div>
     </aside>
   </div>
@@ -97,13 +103,17 @@ const enemies = computed(() => store.getters['td/getEnemies'])
 const mode = computed(() => store.getters['td/getMode'])
 const buildType = computed(() => store.getters['td/getBuildType'])
 const towerTypes = computed(() => store.getters['td/getTowerTypes'])
+const coins = computed(() => store.getters['td/getCoins'])
 
 const selectedTowerId = computed(() => store.getters['td/getSelectedTowerId'])
 const selectedTower = computed(() => store.getters['td/getSelectedTower'])
 const selectedTowerStats = computed(() => store.getters['td/getSelectedTowerStats'])
+const selectedTowerUpgradeCost = computed(() => store.getters['td/getSelectedTowerUpgradeCost'])
+const canUpgradeSelectedTower = computed(() => store.getters['td/canUpgradeSelectedTower'])
 const selectedEnemy = computed(() => store.getters['td/getSelectedEnemy'])
 
 const getTowerStats = (type, lvl) => store.getters['td/getTowerStats'](type, lvl)
+const getTowerBuildCost = (type) => store.getters['td/getTowerBuildCost'](type)
 
 let timerId = null
 

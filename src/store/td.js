@@ -1,27 +1,58 @@
 import { LEVELS } from '@/data/levels'
 
+const START_COINS = 120
+const ENEMY_REWARD = 20
+
 const TOWER_TYPES = ['gun', 'sniper', 'rapid']
 
-const TOWER_BASE = {
-  gun: { damage: 10, fireRate: 1.0, range: 90, maxHp: 100 },
-  sniper: { damage: 25, fireRate: 0.6, range: 150, maxHp: 80 },
-  rapid: { damage: 6, fireRate: 2.0, range: 80, maxHp: 110 }
+const TOWER_CONFIG = {
+  gun: {
+    buildCost: 40,
+    upgradeBaseCost: 30,
+    upgradeStepCost: 20,
+    stats: { damage: 10, fireRate: 1.0, range: 90, maxHp: 100 }
+  },
+  sniper: {
+    buildCost: 70,
+    upgradeBaseCost: 50,
+    upgradeStepCost: 30,
+    stats: { damage: 25, fireRate: 0.6, range: 150, maxHp: 80 }
+  },
+  rapid: {
+    buildCost: 55,
+    upgradeBaseCost: 35,
+    upgradeStepCost: 22,
+    stats: { damage: 6, fireRate: 2.0, range: 80, maxHp: 110 }
+  }
 }
 
 function uid(prefix) {
   return `${prefix}_${Date.now()}_${Math.floor(Math.random() * 1000)}`
 }
 
+function getTowerConfig(type) {
+  return TOWER_CONFIG[type] || TOWER_CONFIG.gun
+}
+
 function getTowerStats(type, level) {
-  const base = TOWER_BASE[type] || TOWER_BASE.gun
+  const base = getTowerConfig(type).stats
   const lvl = level || 1
 
   return {
     damage: Math.round(base.damage * (1 + 0.25 * (lvl - 1))),
-    fireRate: +(base.fireRate * (1 + 0.10 * (lvl - 1))).toFixed(2),
+    fireRate: +(base.fireRate * (1 + 0.1 * (lvl - 1))).toFixed(2),
     range: Math.round(base.range + 15 * (lvl - 1)),
-    maxHp: Math.round(base.maxHp * (1 + 0.20 * (lvl - 1)))
+    maxHp: Math.round(base.maxHp * (1 + 0.2 * (lvl - 1)))
   }
+}
+
+function getTowerBuildCost(type) {
+  return getTowerConfig(type).buildCost
+}
+
+function getTowerUpgradeCost(type, level) {
+  const config = getTowerConfig(type)
+  return config.upgradeBaseCost + (level - 1) * config.upgradeStepCost
 }
 
 function dist2(a, b) {
@@ -40,6 +71,8 @@ export default {
 
       mode: 'idle',
       buildType: 'gun',
+
+      coins: START_COINS,
 
       slots: [],
       towersById: {},
@@ -62,6 +95,8 @@ export default {
     getBuildType: (s) => s.buildType,
     getTowerTypes: () => TOWER_TYPES,
 
+    getCoins: (s) => s.coins,
+
     getSlots: (s) => s.slots,
     getTowersById: (s) => s.towersById,
     getEnemies: (s) => s.enemies,
@@ -78,7 +113,21 @@ export default {
       return getTowerStats(t.type, t.level)
     },
 
-    getTowerStats: () => (type, level) => getTowerStats(type, level)
+    getSelectedTowerUpgradeCost: (s, g) => {
+      const t = g.getSelectedTower
+      if (!t) return 0
+      return getTowerUpgradeCost(t.type, t.level)
+    },
+
+    canUpgradeSelectedTower: (s, g) => {
+      const t = g.getSelectedTower
+      if (!t) return false
+      return s.coins >= getTowerUpgradeCost(t.type, t.level)
+    },
+
+    getTowerStats: () => (type, level) => getTowerStats(type, level),
+    getTowerBuildCost: () => (type) => getTowerBuildCost(type),
+    getTowerUpgradeCost: () => (type, level) => getTowerUpgradeCost(type, level)
   },
 
   mutations: {
@@ -90,6 +139,8 @@ export default {
 
       state.mode = 'idle'
       state.buildType = 'gun'
+      state.coins = START_COINS
+
       state.selectedTowerId = null
       state.selectedEnemyId = null
 
@@ -126,8 +177,13 @@ export default {
       if (!slot) return
       if (slot.towerId) return
 
+      const cost = getTowerBuildCost(type)
+      if (state.coins < cost) return
+
       const towerId = uid('t')
-      const base = TOWER_BASE[type] || TOWER_BASE.gun
+      const base = getTowerConfig(type).stats
+
+      state.coins -= cost
 
       state.towersById[towerId] = {
         id: towerId,
@@ -150,6 +206,10 @@ export default {
       const tower = state.towersById[id]
       if (!tower) return
 
+      const cost = getTowerUpgradeCost(tower.type, tower.level)
+      if (state.coins < cost) return
+
+      state.coins -= cost
       tower.level += 1
 
       const stats = getTowerStats(tower.type, tower.level)
@@ -176,7 +236,8 @@ export default {
       state.enemies.push({
         id: enemyId,
         pos: { x: spawn.x, y: spawn.y },
-        hp: 100
+        hp: 100,
+        reward: ENEMY_REWARD
       })
 
       state.selectedEnemyId = enemyId
@@ -196,11 +257,12 @@ export default {
       if (!state.enemies.length) return
 
       const alive = []
-
       const activeTowers = []
+
       for (let i = 0; i < state.slots.length; i += 1) {
         const slot = state.slots[i]
         if (!slot.towerId) continue
+
         const tower = state.towersById[slot.towerId]
         if (!tower) continue
 
@@ -244,9 +306,11 @@ export default {
           alive.push({
             id: enemy.id,
             pos: enemy.pos,
-            hp
+            hp,
+            reward: enemy.reward
           })
         } else {
+          state.coins += enemy.reward || 0
           if (state.selectedEnemyId === enemy.id) state.selectedEnemyId = null
         }
       }
@@ -271,6 +335,7 @@ export default {
         commit('SET_MODE', 'idle')
         return
       }
+
       commit('SELECT_TOWER', null)
       commit('SELECT_ENEMY', null)
       commit('SET_MODE', 'build')

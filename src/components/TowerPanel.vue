@@ -13,17 +13,34 @@
     <div class="row">range: <b>{{ stats.range }}</b> px</div>
     <div class="row">hp: <b>{{ tower.hp }}</b> / {{ stats.maxHp }}</div>
 
+    <div class="sep"></div>
+
+    <div class="row">coins: <b>{{ coins }}</b></div>
+    <div class="row">upgrade cost: <b>{{ upgradeCost }}</b></div>
+
     <div class="actions">
-      <button class="btn btn--accent" @click="emit('upgrade')">Upgrade</button>
-      <button class="btn btn--danger" @click="emit('remove')">Remove</button>
+      <button
+          class="btn btn--accent"
+          :class="{ disabled: !canUpgrade }"
+          @click="emit('upgrade')"
+      >
+        Upgrade
+      </button>
+
+      <button class="btn btn--danger" @click="emit('remove')">
+        Remove
+      </button>
     </div>
   </div>
 </template>
 
 <script setup>
-const props = defineProps({
+defineProps({
   tower: Object,
-  stats: Object
+  stats: Object,
+  upgradeCost: Number,
+  canUpgrade: Boolean,
+  coins: Number
 })
 
 const emit = defineEmits(['upgrade', 'remove'])
@@ -70,5 +87,9 @@ const emit = defineEmits(['upgrade', 'remove'])
 .btn--danger {
   border-color: var(--danger-border);
   background: var(--danger-bg);
+}
+
+.disabled {
+  opacity: 0.55;
 }
 </style>
